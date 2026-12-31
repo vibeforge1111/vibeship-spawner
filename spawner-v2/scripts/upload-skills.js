@@ -203,6 +203,7 @@ function buildSkillIndex(skills) {
     skills: skills.map(s => ({
       id: s.id,
       name: s.name,
+      category: s.category,
       layer: s.layer,
       owns: s.owns || [],
       tags: s.tags || [],
