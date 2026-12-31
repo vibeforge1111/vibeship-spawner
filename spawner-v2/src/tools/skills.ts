@@ -43,6 +43,7 @@ interface V1Specialist {
  * V2 Skill structure (from KV)
  */
 interface V2Skill {
+  category?: string;
   id: string;
   name: string;
   description: string;
@@ -633,7 +634,7 @@ async function handleGet(
       const setupHint = getSetupHintForSkill(skill.id, skill.tags ?? []);
 
       // Get local path for this skill
-      const localPath = getLocalSkillPath(skill.id);
+      const localPath = getLocalSkillPath(skill.id, v2SkillMeta.category);
 
       const instruction = [
         `Loaded skill: **${skill.name}**`,
@@ -985,10 +986,9 @@ function handleExists(
   );
 
   if (v2Match) {
-    // Determine path based on layer
-    const layerFolder = v2Match.layer === 1 ? 'development' :
-      v2Match.layer === 2 ? 'frameworks' : 'marketing';
-    const localPath = getLocalSkillPath(v2Match.id);
+    const layerFolder = v2Match.category || (v2Match.layer === 1 ? 'development' :
+      v2Match.layer === 2 ? 'frameworks' : 'marketing');
+    const localPath = getLocalSkillPath(v2Match.id, v2Match.category);
 
     return {
       exists: true,
@@ -1082,10 +1082,9 @@ async function handleGetFiles(
       files['collaboration.yaml'] = collabData;
     }
 
-    // Determine path based on layer
-    const layerFolder = v2Match.layer === 1 ? 'development' :
-      v2Match.layer === 2 ? 'frameworks' : 'marketing';
-    const localPath = getLocalSkillPath(skillId);
+    const layerFolder = v2Match.category || (v2Match.layer === 1 ? 'development' :
+      v2Match.layer === 2 ? 'frameworks' : 'marketing');
+    const localPath = getLocalSkillPath(skillId, v2Match.category);
 
     const fileList = Object.keys(files);
     const expectedFiles = ['skill.yaml', 'sharp-edges.yaml', 'validations.yaml', 'collaboration.yaml'];
@@ -1346,9 +1345,8 @@ async function handleSync(
       totalFiles++;
     }
 
-    // Determine path based on layer
-    const layerFolder = skill.layer === 1 ? 'development' :
-      skill.layer === 2 ? 'frameworks' : 'marketing';
+    const layerFolder = skill.category || (skill.layer === 1 ? 'development' :
+      skill.layer === 2 ? 'frameworks' : 'marketing');
 
     syncedSkills.push({
       id: skill.id,
@@ -1436,7 +1434,7 @@ function handleLocal(
   );
 
   if (v2Match) {
-    const localPath = getLocalSkillPath(v2Match.id);
+    const localPath = getLocalSkillPath(v2Match.id, v2Match.category);
     const files = {
       skill: `${localPath}/skill.yaml`,
       sharp_edges: `${localPath}/sharp-edges.yaml`,
@@ -1506,6 +1504,7 @@ function handleLocalList(
 ): SkillsOutput {
   const results: Array<{
     id: string;
+    category?: string;
     name: string;
     local_path: string;
     files: string[];
@@ -1524,9 +1523,10 @@ function handleLocalList(
     }
     if (tag && !safeArrayIncludes(skill.tags, tag.toLowerCase())) continue;
 
-    const localPath = getLocalSkillPath(skill.id);
+    const localPath = getLocalSkillPath(skill.id, skill.category);
     results.push({
       id: skill.id,
+      category: skill.category,
       name: skill.name,
       local_path: localPath,
       files: ['skill.yaml', 'sharp-edges.yaml', 'validations.yaml', 'collaboration.yaml'],
@@ -1556,10 +1556,10 @@ function handleLocalList(
     '',
   ];
 
-  // Group by inferred category
+  // Group by the same category used for local paths
   const byCategory = new Map<string, typeof results>();
   for (const skill of results) {
-    const category = inferCategoryFromSkillId(skill.id);
+    const category = skill.category || inferCategoryFromSkillId(skill.id);
     if (!byCategory.has(category)) {
       byCategory.set(category, []);
     }
